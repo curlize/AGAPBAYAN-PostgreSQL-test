@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/includes/db.php';
 
 $page = $_GET['page'] ?? 'home';
-$allowedPages = ['home', 'services', 'schedule', 'announcements', 'report', 'track', 'health-info', 'faq', 'contact'];
+$allowedPages = ['home', 'services', 'schedule', 'announcements', 'report', 'track', 'health-info', 'faq', 'contact', 'support'];
 if (!in_array($page, $allowedPages, true)) {
     $page = 'home';
 }
@@ -123,13 +123,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo instanceof PDO) {
 
     // 3. Submit Community Health / Environmental Concern
     if ($action === 'submit_report') {
-        // Honeypot check
         if (!empty($_POST['website_url'])) {
             header('Location: guest.php?page=report&submitted=1');
             exit;
         }
 
-        // Session rate-limit (max 5 submissions per 10 minutes)
         $now = time();
         $_SESSION['guest_report_times'] = array_filter(
             $_SESSION['guest_report_times'] ?? [],
@@ -172,7 +170,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo instanceof PDO) {
             exit;
         } catch (Throwable $e) {
             error_log('Guest submit report error: ' . $e->getMessage());
-            $_SESSION['guest_flash_error'] = 'Unable to submit report right now. Please try again later.';            header('Location: guest.php?page=report');
+            $_SESSION['guest_flash_error'] = 'Unable to submit report right now. Please try again later.';
+            header('Location: guest.php?page=report');
             exit;
         }
     }
@@ -208,16 +207,17 @@ if ($pdo instanceof PDO) {
     }
 }
 
-$navLinks = [
-    'home'          => ['label' => 'Home',          'icon' => 'fa-house'],
-    'services'      => ['label' => 'Services',      'icon' => 'fa-stethoscope'],
-    'schedule'      => ['label' => 'Schedule',      'icon' => 'fa-calendar-days'],
-    'announcements' => ['label' => 'Announcements', 'icon' => 'fa-bullhorn'],
-    'report'        => ['label' => 'Report Concern','icon' => 'fa-comment-medical'],
-    'track'         => ['label' => 'Track Reports', 'icon' => 'fa-magnifying-glass-location'],
-    'health-info'   => ['label' => 'Health Info',   'icon' => 'fa-book-medical'],
-    'faq'           => ['label' => 'FAQs',          'icon' => 'fa-circle-question'],
-    'contact'       => ['label' => 'Contact',       'icon' => 'fa-phone'],
+$pageTitles = [
+    'home'          => 'Home',
+    'services'      => 'Health Services',
+    'schedule'      => 'Health Schedule',
+    'announcements' => 'Announcements',
+    'report'        => 'Report a Concern',
+    'track'         => 'Track Reports',
+    'health-info'   => 'Health Information',
+    'faq'           => 'FAQs',
+    'contact'       => 'Contact & Location',
+    'support'       => 'Resident Support',
 ];
 ?>
 <!doctype html>
@@ -225,114 +225,379 @@ $navLinks = [
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#183c30">
-    <title><?= g_escape($navLinks[$page]['label']) ?> | AGAPBAYAN Resident Portal</title>
+    <meta name="theme-color" content="#1e4736">
+    <title><?= g_escape($pageTitles[$page] ?? 'Resident Portal') ?> | AGAPBAYAN</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <style>
         :root {
-            --green: #245844;
-            --green-dark: #183c30;
-            --green-pale: #eaf1eb;
-            --gold: #dfba83;
-            --ink: #26342f;
-            --muted: #66756e;
-            --line: #dfe6df;
-            --bg: #f4f6f1;
+            --green: #1e4d3b;
+            --green-mid: #4e7d63;
+            --green-dark: #153b2c;
+            --green-soft: #e6efe6;
+            --green-tint: #eef4ee;
+            --gold-line: #d6c39c;
+            --gold-text: #8c6d3f;
+            --cream-bg: #f6f4ef;
             --paper: #ffffff;
+            --ink: #22302a;
+            --muted: #65746d;
+            --line: #e4e1d8;
         }
         * { box-sizing: border-box; }
         body {
-            margin: 0; font-family: "DM Sans", Arial, sans-serif; background: var(--bg); color: var(--ink);
-            line-height: 1.6; min-height: 100vh; display: flex; flex-direction: column;
+            margin: 0;
+            font-family: "DM Sans", Arial, sans-serif;
+            background: var(--cream-bg);
+            color: var(--ink);
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
         }
         a { color: inherit; text-decoration: none; }
         button, input, select, textarea { font: inherit; }
 
-        /* Top Navigation */
+        /* Top Dark Utility Strip */
+        .g-topbar {
+            background: var(--green-dark);
+            color: #d6e2dc;
+            font-size: 12px;
+            padding: 7px 20px;
+        }
+        .g-topbar-inner {
+            max-width: 1140px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .g-topbar span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .g-topbar i { color: #d6b67c; }
+
+        /* Main White Navigation Bar */
         .g-header {
-            background: var(--green-dark); color: #fff; border-bottom: 3px solid var(--gold);
-            position: sticky; top: 0; z-index: 50;
+            background: #f9f8f4;
+            border-bottom: 1.5px solid var(--gold-line);
+            position: sticky;
+            top: 0;
+            z-index: 50;
         }
         .g-nav-wrap {
-            max-width: 1180px; margin: 0 auto; padding: 14px 20px;
-            display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+            max-width: 1140px;
+            margin: 0 auto;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
         }
-        .g-brand { display: flex; align-items: center; gap: 11px; }
+        .g-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
         .g-brand-mark {
-            width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
-            background: rgba(255,255,255,.12); color: var(--gold); font-size: 18px;
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+            background: var(--green);
+            color: #fff;
+            font-size: 18px;
         }
-        .g-brand strong { display: block; font: 800 16px/1.1 "Manrope", sans-serif; letter-spacing: .4px; }
-        .g-brand small { display: block; font-size: 10px; color: #c4d5c8; letter-spacing: 1.2px; }
-        .g-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .g-brand-title {
+            display: block;
+            font: 800 18px/1.1 "Manrope", sans-serif;
+            letter-spacing: 0.4px;
+            color: var(--green);
+        }
+        .g-brand-title span {
+            font-weight: 500;
+            color: #5b7568;
+        }
+        .g-brand small {
+            display: block;
+            font-size: 11.5px;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
+        .g-nav-right {
+            display: flex;
+            align-items: center;
+            gap: 22px;
+            flex-wrap: wrap;
+        }
+        .g-links {
+            display: flex;
+            align-items: center;
+            gap: 22px;
+            flex-wrap: wrap;
+        }
         .g-link {
-            padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #dce7df;
-            display: inline-flex; align-items: center; gap: 7px; transition: background .15s, color .15s;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #4f5e57;
+            padding: 6px 2px;
+            border-bottom: 2px solid transparent;
+            transition: color .15s, border-color .15s;
         }
-        .g-link:hover { background: rgba(255,255,255,.1); color: #fff; }
-        .g-link.active { background: var(--gold); color: var(--green-dark); font-weight: 700; }
-        .g-staff-btn {
-            padding: 8px 13px; border-radius: 8px; border: 1px solid rgba(255,255,255,.28);
-            font-size: 12px; font-weight: 700; color: #fff; display: inline-flex; align-items: center; gap: 7px;
+        .g-link:hover { color: var(--green); }
+        .g-link.active {
+            color: var(--green);
+            font-weight: 700;
+            border-bottom-color: var(--green);
         }
-        .g-staff-btn:hover { background: rgba(255,255,255,.12); }
+        .g-exit-btn {
+            background: var(--green);
+            color: #fff;
+            padding: 9px 16px;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: background .15s;
+        }
+        .g-exit-btn:hover { background: var(--green-dark); }
 
-        /* Main Container */
-        .g-main { max-width: 1180px; width: 100%; margin: 0 auto; padding: 28px 20px 48px; flex: 1; }
+        /* Main Content */
+        .g-main {
+            max-width: 1140px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 32px 20px 56px;
+            flex: 1;
+        }
 
-        /* Hero */
-        .g-hero {
-            background: linear-gradient(135deg, #245844 0%, #183c30 70%); color: #fff;
-            border-radius: 20px; padding: 38px 36px; margin-bottom: 26px;
-            display: grid; grid-template-columns: 1.3fr .9fr; gap: 28px; align-items: center;
+        /* Home Split Hero (Image 1 Layout) */
+        .g-home-top {
+            display: grid;
+            grid-template-columns: 1.55fr 0.85fr;
+            gap: 22px;
+            margin-bottom: 38px;
+            align-items: stretch;
+        }
+        .g-hero-soft {
+            background: var(--green-soft);
+            border: 1px solid #d7e4d7;
+            border-radius: 18px;
+            padding: 40px 38px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
         }
         .g-eyebrow {
-            display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
-            text-transform: uppercase; color: var(--gold); margin-bottom: 10px;
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+            color: var(--gold-text);
+            margin-bottom: 10px;
         }
-        .g-hero h1 { margin: 0 0 12px; font: 800 clamp(26px, 3.5vw, 38px)/1.15 "Manrope", sans-serif; }
-        .g-hero p { margin: 0 0 22px; color: #d6e3da; font-size: 15px; }
-        .g-hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+        .g-hero-soft h1 {
+            margin: 0 0 14px;
+            font: 800 clamp(27px, 3.2vw, 36px)/1.18 "Manrope", sans-serif;
+            color: var(--ink);
+        }
+        .g-hero-soft h1 span {
+            color: var(--green-mid);
+        }
+        .g-hero-soft p {
+            margin: 0 0 24px;
+            color: #53645c;
+            font-size: 14.5px;
+            max-width: 470px;
+        }
+
+        .g-bulletin-card {
+            background: var(--paper);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            padding: 26px 24px;
+            box-shadow: 0 4px 18px rgba(24, 52, 40, 0.04);
+            display: flex;
+            flex-direction: column;
+        }
+        .g-bulletin-card h2 {
+            margin: 0 0 16px;
+            font: 800 18px/1.25 "Manrope", sans-serif;
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .g-bulletin-card h2 i { color: #b5894c; }
+        .g-bulletin-item {
+            padding: 10px 0 14px;
+            border-bottom: 1px solid #eceae2;
+            margin-bottom: 12px;
+        }
+        .g-bulletin-item small {
+            display: block;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--gold-text);
+            margin-bottom: 3px;
+        }
+        .g-bulletin-item strong {
+            display: block;
+            font-size: 14px;
+            color: var(--ink);
+        }
+        .g-bulletin-link {
+            margin-top: auto;
+            padding-top: 12px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--green);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .g-bulletin-link:hover { text-decoration: underline; }
+
+        /* Buttons */
         .g-btn {
-            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-            padding: 11px 18px; border-radius: 10px; font-weight: 700; font-size: 13px; border: 0; cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 18px;
+            border-radius: 9px;
+            font-weight: 700;
+            font-size: 13.5px;
+            border: 0;
+            cursor: pointer;
+            width: fit-content;
+            transition: background .15s, transform .1s;
         }
-        .g-btn-gold { background: var(--gold); color: var(--green-dark); }
         .g-btn-primary { background: var(--green); color: #fff; }
         .g-btn-primary:hover { background: var(--green-dark); }
-        .g-btn-outline { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25); }
-        .g-btn-secondary { background: #fff; color: var(--green-dark); border: 1px solid var(--line); }
+        .g-btn-secondary { background: #fff; color: var(--green); border: 1px solid var(--line); }
+        .g-btn-secondary:hover { background: #f3f2ed; }
 
-        .g-hero-card {
-            background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15);
-            border-radius: 14px; padding: 20px;
+        /* Resident Resources 4-Column Row (Image 1 Layout) */
+        .g-resources-head { margin-bottom: 18px; }
+        .g-resources-head h2 {
+            margin: 0 0 4px;
+            font: 800 23px/1.2 "Manrope", sans-serif;
+            color: var(--ink);
         }
-        .g-hero-card h3 { margin: 0 0 10px; font-size: 15px; color: var(--gold); }
-        .g-hero-card ul { margin: 0; padding-left: 18px; color: #e2ece5; font-size: 13px; display: grid; gap: 7px; }
+        .g-resources-head p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13.5px;
+        }
+        .g-grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 18px;
+        }
+        .g-resource-card {
+            background: var(--paper);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 22px 20px;
+            box-shadow: 0 3px 14px rgba(24, 52, 40, 0.03);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: transform .15s, box-shadow .15s, border-color .15s;
+        }
+        .g-resource-card:hover {
+            transform: translateY(-2px);
+            border-color: #c5d5c6;
+            box-shadow: 0 8px 22px rgba(24, 52, 40, 0.07);
+        }
+        .g-resource-card h3 {
+            margin: 4px 0 0;
+            font: 700 16.5px/1.3 "Manrope", sans-serif;
+            color: var(--ink);
+        }
+        .g-resource-card p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .g-explore-link {
+            margin-top: auto;
+            padding-top: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--green);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
 
-        /* Cards & Grids */
+        /* Shared Section & Card Styles for Sub-pages */
         .g-section-head {
-            display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
-            flex-wrap: wrap; margin-bottom: 18px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
         }
-        .g-section-head h2 { margin: 0; font: 800 24px/1.2 "Manrope", sans-serif; color: var(--green-dark); }
-        .g-section-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
-
+        .g-section-head h2 {
+            margin: 0;
+            font: 800 24px/1.2 "Manrope", sans-serif;
+            color: var(--ink);
+        }
+        .g-section-head p {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 14px;
+        }
         .g-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
         .g-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
         .g-card {
-            background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 22px;
-            display: flex; flex-direction: column; gap: 10px;
+            background: var(--paper);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 3px 14px rgba(24, 52, 40, 0.03);
         }
-        .g-card h3 { margin: 0; font: 700 17px/1.3 "Manrope", sans-serif; color: var(--green-dark); }
+        .g-card h3 { margin: 0; font: 700 17px/1.3 "Manrope", sans-serif; color: var(--ink); }
         .g-card p { margin: 0; color: var(--muted); font-size: 14px; }
 
+        .g-icon-badge {
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            display: grid;
+            place-items: center;
+            background: var(--green-tint);
+            color: var(--green);
+            font-size: 17px;
+        }
         .g-pill {
-            display: inline-block; width: fit-content; padding: 4px 11px; border-radius: 99px;
-            font-size: 11px; font-weight: 700; background: var(--green-pale); color: var(--green);
+            display: inline-block;
+            width: fit-content;
+            padding: 4px 11px;
+            border-radius: 99px;
+            font-size: 11px;
+            font-weight: 700;
+            background: var(--green-soft);
+            color: var(--green);
         }
         .g-pill.scheduled { background: #f6ebd6; color: #7a571e; }
         .g-pill.pending { background: #fef3c7; color: #92400e; }
@@ -340,80 +605,97 @@ $navLinks = [
         .g-pill.resolved { background: #dcfce7; color: #166534; }
         .g-pill.rejected { background: #fee2e2; color: #991b1b; }
 
-        .g-icon-badge {
-            width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center;
-            background: var(--green-pale); color: var(--green); font-size: 19px;
-        }
-
         /* Forms & Alerts */
         .g-alert {
-            padding: 13px 16px; border-radius: 10px; margin-bottom: 18px; font-size: 14px; font-weight: 600;
-            display: flex; align-items: center; gap: 10px;
+            padding: 13px 16px;
+            border-radius: 10px;
+            margin-bottom: 18px;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
         .g-alert-success { background: #e6f4ea; color: #1e6638; border: 1px solid #b7dfc3; }
         .g-alert-error { background: #fdecea; color: #9c2b23; border: 1px solid #f5c2be; }
 
         .g-form { display: grid; gap: 15px; }
         .g-field { display: grid; gap: 6px; }
-        .g-field label { font-size: 13px; font-weight: 700; color: var(--green-dark); }
+        .g-field label { font-size: 13px; font-weight: 700; color: var(--ink); }
         .g-field input, .g-field select, .g-field textarea {
-            width: 100%; padding: 11px 13px; border: 1px solid #cfd9d1; border-radius: 9px; background: #fff;
+            width: 100%;
+            padding: 11px 13px;
+            border: 1px solid #d5d2c8;
+            border-radius: 9px;
+            background: #fff;
         }
         .g-field input:focus, .g-field select:focus, .g-field textarea:focus {
-            outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(36, 88, 68, .12);
+            outline: none;
+            border-color: var(--green);
+            box-shadow: 0 0 0 3px rgba(30, 77, 59, .12);
         }
         .hp-field { position: absolute; left: -9999px; opacity: 0; }
 
         /* Table */
-        .g-table-wrap { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
+        .g-table-wrap { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; }
         .g-table { width: 100%; border-collapse: collapse; min-width: 560px; }
         .g-table th, .g-table td { padding: 13px 16px; text-align: left; border-bottom: 1px solid var(--line); font-size: 13px; }
-        .g-table th { background: #f8faf7; font-weight: 700; color: var(--green-dark); }
+        .g-table th { background: #f8f7f2; font-weight: 700; color: var(--ink); }
 
-        /* Footer */
+        /* Dark Footer (Image 1 Layout) */
         .g-footer {
-            background: var(--green-dark); color: #c7d6cb; padding: 24px 20px; font-size: 13px;
-            border-top: 3px solid var(--gold);
+            background: var(--green-dark);
+            color: #e6eee9;
+            padding: 20px;
+            text-align: center;
+            font-size: 12.5px;
         }
-        .g-footer-inner {
-            max-width: 1180px; margin: 0 auto; display: flex; justify-content: space-between;
-            align-items: center; gap: 14px; flex-wrap: wrap;
-        }
+        .g-footer strong { display: block; color: #fff; margin-bottom: 3px; }
+        .g-footer small { color: #b7c8bf; font-size: 11.5px; }
 
-        @media (max-width: 900px) {
-            .g-hero { grid-template-columns: 1fr; padding: 28px 22px; }
+        @media (max-width: 960px) {
+            .g-home-top { grid-template-columns: 1fr; }
+            .g-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .g-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 620px) {
-            .g-grid-3, .g-grid-2 { grid-template-columns: 1fr; }
+            .g-grid-4, .g-grid-3, .g-grid-2 { grid-template-columns: 1fr; }
+            .g-hero-soft { padding: 28px 22px; }
         }
     </style>
 </head>
 <body>
+
+<div class="g-topbar">
+    <div class="g-topbar-inner">
+        <span><i class="fa-solid fa-location-dot"></i> Barangay San Francisco, Santo Tomas, Batangas</span>
+        <span><i class="fa-solid fa-shield-halved"></i> Guest Access</span>
+    </div>
+</div>
 
 <header class="g-header">
     <div class="g-nav-wrap">
         <a href="guest.php?page=home" class="g-brand">
             <span class="g-brand-mark"><i class="fa-solid fa-heart-pulse"></i></span>
             <span>
-                <strong>AGAPBAYAN</strong>
-                <small>BARANGAY SAN FRANCISCO HEALTH CENTER</small>
+                <span class="g-brand-title">AGAP<span>BAYAN</span></span>
+                <small>Community Health Information</small>
             </span>
         </a>
 
-        <nav class="g-links" aria-label="Resident portal navigation">
-            <?php foreach ($navLinks as $slug => $item): ?>
-                <a href="guest.php?page=<?= g_escape($slug) ?>" class="g-link <?= $page === $slug ? 'active' : '' ?>">
-                    <i class="fa-solid <?= g_escape($item['icon']) ?>"></i>
-                    <span><?= g_escape($item['label']) ?></span>
-                </a>
-            <?php endforeach; ?>
-        </nav>
+        <div class="g-nav-right">
+            <nav class="g-links" aria-label="Resident portal navigation">
+                <a href="guest.php?page=home" class="g-link <?= $page === 'home' ? 'active' : '' ?>">Home</a>
+                <a href="guest.php?page=services" class="g-link <?= in_array($page, ['services', 'schedule'], true) ? 'active' : '' ?>">Health Services</a>
+                <a href="guest.php?page=announcements" class="g-link <?= in_array($page, ['announcements', 'health-info'], true) ? 'active' : '' ?>">Announcements</a>
+                <a href="guest.php?page=support" class="g-link <?= in_array($page, ['support', 'faq', 'contact', 'report', 'track'], true) ? 'active' : '' ?>">Support</a>
+            </nav>
 
-        <a href="login.php?staff=1" class="g-staff-btn">
-            <i class="fa-solid fa-user-lock"></i>
-            <span>Staff Sign In</span>
-        </a>
+            <a href="login.php?staff=1" class="g-exit-btn">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                <span>Exit Guest</span>
+            </a>
+        </div>
     </div>
 </header>
 
@@ -434,91 +716,96 @@ $navLinks = [
 
     <?php
     /* =========================================================
-       PAGE 1: HOME
+       PAGE 1: HOME (MATCHES IMAGE 1 LAYOUT)
     ========================================================= */
     if ($page === 'home') {
     ?>
-        <section class="g-hero">
-            <div>
-                <span class="g-eyebrow">Resident Health &amp; Information Portal</span>
-                <h1>Community care for Barangay San Francisco.</h1>
-                <p>Check available health services, weekly immunization and check-up schedules, official advisories, or report a community health concern online.</p>
-                <div class="g-hero-actions">
-                    <a href="guest.php?page=report" class="g-btn g-btn-gold"><i class="fa-solid fa-comment-medical"></i> Report a Concern</a>
-                    <a href="guest.php?page=services" class="g-btn g-btn-outline"><i class="fa-solid fa-stethoscope"></i> View Health Services</a>
-                </div>
+        <section class="g-home-top">
+            <div class="g-hero-soft">
+                <span class="g-eyebrow">YOUR BARANGAY · YOUR HEALTH</span>
+                <h1>Better health begins with a <span>connected community.</span></h1>
+                <p>Access local health services, schedules and community updates in one place.</p>
+                <a href="guest.php?page=services" class="g-btn g-btn-primary">
+                    Explore Health Services <i class="fa-solid fa-arrow-right"></i>
+                </a>
             </div>
-            <div class="g-hero-card">
-                <h3><i class="fa-regular fa-clock"></i> Health Center Hours</h3>
-                <ul>
-                    <li><strong>Monday – Friday:</strong> 8:00 AM – 5:00 PM</li>
-                    <li><strong>Location:</strong> Barangay San Francisco, Santo Tomas, Batangas</li>
-                    <li><strong>Emergency:</strong> Proceed immediately to the nearest hospital or call local emergency hotlines.</li>
-                </ul>
-            </div>
+
+            <aside class="g-bulletin-card">
+                <span class="g-eyebrow">COMMUNITY BULLETIN</span>
+                <h2><i class="fa-solid fa-bullhorn"></i> Latest Announcements</h2>
+
+                <?php if (!empty($announcements)): ?>
+                    <?php foreach (array_slice($announcements, 0, 2) as $ann): ?>
+                        <div class="g-bulletin-item">
+                            <small><?= date('M d, Y', strtotime((string) $ann['publish_date'])) ?></small>
+                            <strong><?= g_escape($ann['title']) ?></strong>
+                        </div>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <div class="g-bulletin-item">
+                        <small><?= date('M d, Y') ?></small>
+                        <strong>No published announcements yet</strong>
+                    </div>
+                <?php endif; ?>
+
+                <a href="guest.php?page=announcements" class="g-bulletin-link">
+                    View all announcements <i class="fa-solid fa-arrow-right"></i>
+                </a>
+            </aside>
         </section>
 
-        <div class="g-section-head">
-            <div>
-                <h2>Available Health Programs</h2>
-                <p>Current services offered at the Barangay Health Center</p>
-            </div>
-            <a href="guest.php?page=services" class="g-btn g-btn-secondary">See all services</a>
+        <div class="g-resources-head">
+            <span class="g-eyebrow">RESIDENT RESOURCES</span>
+            <h2>How can we help you?</h2>
+            <p>Choose a resource to get started.</p>
         </div>
 
-        <div class="g-grid-3" style="margin-bottom:32px;">
-            <?php foreach (array_slice($services, 0, 3) as $svc): ?>
-                <article class="g-card">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <span class="g-icon-badge"><i class="fa-solid <?= g_escape($svc['icon'] ?: 'fa-heart-pulse') ?>"></i></span>
-                        <span class="g-pill <?= ($svc['status'] ?? '') === 'Scheduled' ? 'scheduled' : '' ?>"><?= g_escape($svc['status'] ?? 'Available') ?></span>
-                    </div>
-                    <h3><?= g_escape($svc['service_name']) ?></h3>
-                    <p><?= g_escape($svc['description']) ?></p>
-                    <small style="color:var(--green);font-weight:600;margin-top:auto;"><i class="fa-regular fa-clock"></i> <?= g_escape($svc['schedule'] ?: 'Walk-in during clinic hours') ?></small>
-                </article>
-            <?php endforeach; ?>
-            <?php if (empty($services)): ?>
-                <div class="g-card"><p>Health service directory is currently being updated.</p></div>
-            <?php endif; ?>
-        </div>
+        <section class="g-grid-4">
+            <a href="guest.php?page=services" class="g-resource-card">
+                <span class="g-icon-badge"><i class="fa-solid fa-stethoscope"></i></span>
+                <h3>Health Services</h3>
+                <p>Services and schedules</p>
+                <span class="g-explore-link">Explore <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
 
-        <div class="g-section-head">
-            <div>
-                <h2>Latest Announcements</h2>
-                <p>Official health advisories and community notices</p>
-            </div>
-            <a href="guest.php?page=announcements" class="g-btn g-btn-secondary">View all notices</a>
-        </div>
+            <a href="guest.php?page=announcements" class="g-resource-card">
+                <span class="g-icon-badge"><i class="fa-solid fa-bullhorn"></i></span>
+                <h3>Announcements</h3>
+                <p>Community updates and health information</p>
+                <span class="g-explore-link">Explore <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
 
-        <div class="g-grid-2">
-            <?php foreach (array_slice($announcements, 0, 2) as $ann): ?>
-                <article class="g-card">
-                    <span class="g-pill"><?= date('F d, Y', strtotime((string) $ann['publish_date'])) ?></span>
-                    <h3><?= g_escape($ann['title']) ?></h3>
-                    <p><?= nl2br(g_escape($ann['body'])) ?></p>
-                </article>
-            <?php endforeach; ?>
-            <?php if (empty($announcements)): ?>
-                <div class="g-card"><p>No published announcements at the moment.</p></div>
-            <?php endif; ?>
-        </div>
+            <a href="guest.php?page=report" class="g-resource-card">
+                <span class="g-icon-badge"><i class="fa-solid fa-clipboard-list"></i></span>
+                <h3>Report a Concern</h3>
+                <p>Submit and track non-emergency concerns</p>
+                <span class="g-explore-link">Explore <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
+
+            <a href="guest.php?page=support" class="g-resource-card">
+                <span class="g-icon-badge"><i class="fa-solid fa-circle-question"></i></span>
+                <h3>Resident Support</h3>
+                <p>FAQs, contact and location</p>
+                <span class="g-explore-link">Explore <i class="fa-solid fa-arrow-right"></i></span>
+            </a>
+        </section>
 
     <?php
     /* =========================================================
-       PAGE 2: HEALTH SERVICES DIRECTORY
+       PAGE 2: HEALTH SERVICES DIRECTORY & SCHEDULE
     ========================================================= */
     } elseif ($page === 'services') {
     ?>
         <div class="g-section-head">
             <div>
-                <span class="g-eyebrow" style="color:var(--green);">PUBLIC DIRECTORY</span>
-                <h2>Health Services</h2>
+                <span class="g-eyebrow">PUBLIC DIRECTORY</span>
+                <h2>Health Services &amp; Schedules</h2>
                 <p>Browse primary care, maternal, immunization, and wellness services.</p>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                <input type="search" id="guestSvcSearch" placeholder="Search services..." style="padding:9px 12px;border:1px solid var(--line);border-radius:9px;">
-                <select id="guestSvcStatus" style="padding:9px 12px;border:1px solid var(--line);border-radius:9px;">
+                <a href="guest.php?page=schedule" class="g-btn g-btn-secondary"><i class="fa-regular fa-calendar"></i> Weekly Schedule</a>
+                <input type="search" id="guestSvcSearch" placeholder="Search services..." style="padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;">
+                <select id="guestSvcStatus" style="padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;">
                     <option value="">All statuses</option>
                     <option value="Available">Available</option>
                     <option value="Scheduled">Scheduled</option>
@@ -568,10 +855,11 @@ $navLinks = [
     ?>
         <div class="g-section-head">
             <div>
-                <span class="g-eyebrow" style="color:var(--green);">CLINIC TIMETABLE</span>
+                <span class="g-eyebrow">CLINIC TIMETABLE</span>
                 <h2>Weekly Health Center Schedule</h2>
                 <p>Regular consultation and program days at Barangay San Francisco Health Center.</p>
             </div>
+            <a href="guest.php?page=services" class="g-btn g-btn-secondary"><i class="fa-solid fa-arrow-left"></i> Back to Health Services</a>
         </div>
 
         <div class="g-table-wrap">
@@ -596,16 +884,17 @@ $navLinks = [
 
     <?php
     /* =========================================================
-       PAGE 4: COMMUNITY ANNOUNCEMENTS
+       PAGE 4: COMMUNITY ANNOUNCEMENTS & HEALTH INFO
     ========================================================= */
     } elseif ($page === 'announcements') {
     ?>
         <div class="g-section-head">
             <div>
-                <span class="g-eyebrow" style="color:var(--green);">OFFICIAL BULLETINS</span>
+                <span class="g-eyebrow">OFFICIAL BULLETINS</span>
                 <h2>Community Announcements</h2>
                 <p>Updates on medical missions, vaccination drives, and health advisories.</p>
             </div>
+            <a href="guest.php?page=health-info" class="g-btn g-btn-secondary"><i class="fa-solid fa-book-medical"></i> Preventive Health Tips</a>
         </div>
 
         <div class="g-grid-2">
@@ -629,7 +918,7 @@ $navLinks = [
     ?>
         <div class="g-section-head">
             <div>
-                <span class="g-eyebrow" style="color:var(--green);">RESIDENT REPORTING</span>
+                <span class="g-eyebrow">RESIDENT REPORTING</span>
                 <h2>Report a Health or Environmental Concern</h2>
                 <p>Alert barangay health workers about symptoms, sanitation issues, or community health needs.</p>
             </div>
@@ -687,7 +976,7 @@ $navLinks = [
                 </form>
             </div>
 
-            <div class="g-card" style="background:var(--green-pale);">
+            <div class="g-card" style="background:var(--green-soft);">
                 <h3><i class="fa-solid fa-shield-heart"></i> Privacy &amp; Guidance</h3>
                 <p>Reports are reviewed directly by authorized Barangay San Francisco health workers to coordinate outreach, environmental sanitation, or clinic follow-up.</p>
                 <p><strong>Do not wait for online review in life-threatening emergencies</strong> (difficulty breathing, chest pain, severe bleeding, or high fever with convulsions). Seek immediate medical care.</p>
@@ -702,10 +991,11 @@ $navLinks = [
     ?>
         <div class="g-section-head">
             <div>
-                <span class="g-eyebrow" style="color:var(--green);">RESIDENT TRACKING</span>
+                <span class="g-eyebrow">RESIDENT TRACKING</span>
                 <h2>Track My Submitted Reports</h2>
                 <p>Use your registered name and 4–6 digit PIN to check the status of your reports.</p>
             </div>
+            <a href="guest.php?page=report" class="g-btn g-btn-secondary"><i class="fa-solid fa-plus"></i> Report a Concern</a>
         </div>
 
         <?php if (empty($residentAccount)): ?>
@@ -816,10 +1106,11 @@ $navLinks = [
     ?>
         <div class="g-section-head">
             <div>
-                <span class="g-eyebrow" style="color:var(--green);">COMMUNITY EDUCATION</span>
+                <span class="g-eyebrow">COMMUNITY EDUCATION</span>
                 <h2>Health Information &amp; Prevention</h2>
                 <p>Practical preventive health reminders for households in Barangay San Francisco.</p>
             </div>
+            <a href="guest.php?page=announcements" class="g-btn g-btn-secondary"><i class="fa-solid fa-arrow-left"></i> Back to Announcements</a>
         </div>
 
         <div class="g-grid-3">
@@ -842,16 +1133,33 @@ $navLinks = [
 
     <?php
     /* =========================================================
-       PAGE 8: FREQUENTLY ASKED QUESTIONS (FAQ)
+       PAGE 8 & 9: RESIDENT SUPPORT (COMBINES FAQs, CONTACT & TRACKING)
     ========================================================= */
-    } elseif ($page === 'faq') {
+    } elseif (in_array($page, ['support', 'faq', 'contact'], true)) {
     ?>
         <div class="g-section-head">
             <div>
-                <span class="g-eyebrow" style="color:var(--green);">HELP &amp; GUIDANCE</span>
-                <h2>Frequently Asked Questions</h2>
-                <p>Answers to common questions about health center visits and online reporting.</p>
+                <span class="g-eyebrow">RESIDENT SUPPORT</span>
+                <h2>FAQs, Contact &amp; Location</h2>
+                <p>Get answers to common questions, find the health center, or track your submitted concerns.</p>
             </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <a href="guest.php?page=report" class="g-btn g-btn-primary"><i class="fa-solid fa-clipboard-list"></i> Report a Concern</a>
+                <a href="guest.php?page=track" class="g-btn g-btn-secondary"><i class="fa-solid fa-magnifying-glass-location"></i> Track Reports</a>
+            </div>
+        </div>
+
+        <div class="g-grid-2" style="margin-bottom:24px;">
+            <article class="g-card">
+                <h3>Barangay San Francisco Health Center</h3>
+                <p><i class="fa-solid fa-location-dot" style="color:var(--green);"></i> Barangay San Francisco, Santo Tomas, Batangas</p>
+                <p><i class="fa-regular fa-clock" style="color:var(--green);"></i> Monday – Friday, 8:00 AM – 5:00 PM</p>
+                <p><i class="fa-solid fa-notes-medical" style="color:var(--green);"></i> For non-urgent concerns, you may <a href="guest.php?page=report" style="color:var(--green);font-weight:700;text-decoration:underline;">submit an online report</a> anytime.</p>
+            </article>
+            <article class="g-card" style="background:var(--green-soft);">
+                <h3>Emergency Reminders</h3>
+                <p>For urgent medical emergencies outside clinic hours, please proceed directly to the nearest hospital emergency department in Santo Tomas, Batangas or contact the City Disaster Risk Reduction and Management Office (CDRRMO).</p>
+            </article>
         </div>
 
         <div class="g-grid-2">
@@ -872,41 +1180,12 @@ $navLinks = [
                 <p>Barangay health workers review submitted concerns during regular clinic hours (Monday to Friday, 8:00 AM – 5:00 PM).</p>
             </article>
         </div>
-
-    <?php
-    /* =========================================================
-       PAGE 9: CONTACT & LOCATION
-    ========================================================= */
-    } elseif ($page === 'contact') {
-    ?>
-        <div class="g-section-head">
-            <div>
-                <span class="g-eyebrow" style="color:var(--green);">REACH US</span>
-                <h2>Contact &amp; Location</h2>
-                <p>Get in touch with Barangay San Francisco Health Center.</p>
-            </div>
-        </div>
-
-        <div class="g-grid-2">
-            <article class="g-card">
-                <h3>Barangay San Francisco Health Center</h3>
-                <p><i class="fa-solid fa-location-dot" style="color:var(--green);"></i> Barangay San Francisco, Santo Tomas, Batangas</p>
-                <p><i class="fa-regular fa-clock" style="color:var(--green);"></i> Monday – Friday, 8:00 AM – 5:00 PM</p>
-                <p><i class="fa-solid fa-notes-medical" style="color:var(--green);"></i> For non-urgent concerns, you may also <a href="guest.php?page=report" style="color:var(--green);font-weight:700;text-decoration:underline;">submit an online report</a>.</p>
-            </article>
-            <article class="g-card" style="background:var(--green-pale);">
-                <h3>Emergency Reminders</h3>
-                <p>For urgent medical emergencies outside clinic hours, please proceed directly to the nearest hospital emergency department in Santo Tomas, Batangas or contact the City Disaster Risk Reduction and Management Office (CDRRMO).</p>
-            </article>
-        </div>
     <?php } ?>
 </main>
 
 <footer class="g-footer">
-    <div class="g-footer-inner">
-        <span><strong>AGAPBAYAN</strong> · Barangay San Francisco Health Center, Santo Tomas, Batangas</span>
-        <span>Public Resident Health Information Portal</span>
-    </div>
+    <strong>&copy; <?= date('Y') ?> AGAPBAYAN | Barangay San Francisco, Santo Tomas, Batangas</strong>
+    <small>Community Health Information and Resource Management System</small>
 </footer>
 
 </body>
